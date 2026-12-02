@@ -52,10 +52,10 @@ This file tracks AI agents and skills within the monorepo.
   `skills/pr-review-to-file/`
   Run `pr-review` for a PR URL and save the review output to
   `<project>/.hbelmiro/reviews/`; does not commit or push.
-- `create-aipipelines-jira-issue` (Automation, Active) in
-  `skills/create-aipipelines-jira-issue/`
-  Creates Jira issues in RHOAIENG with AI Pipelines component, team,
-  priority, and optional sprint; invokes bundled Python CLI script.
+- `create-jira-issue` (Automation, Active) in
+  `skills/create-jira-issue/`
+  Creates Jira issues (default project RHAI) with required component and
+  team, and optional priority; invokes bundled Python CLI script.
 - `ask-dont-assume` (Feedback, Active) in `memories/ask-dont-assume/`
   Memory artifact encouraging the agent to ask the user for clarification
   instead of making assumptions when facing ambiguity.
@@ -91,7 +91,7 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
 - `fix-pr-comments` -> `tdd`, `pr-review`, `plan`
 - `review-and-fix` -> `tdd`, `generic-review`, `plan`
 - `pr-review-to-file` -> `pr-review`
-- `create-aipipelines-jira-issue` (standalone; no dependencies)
+- `create-jira-issue` (standalone; no dependencies)
 - `ask-dont-assume` (standalone; no dependencies)
 - `no-coauthored-by` (standalone; no dependencies)
 - `ask-before-commit-push` (standalone; no dependencies)
