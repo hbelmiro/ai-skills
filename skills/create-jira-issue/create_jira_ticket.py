@@ -1,4 +1,4 @@
-"""Create Jira tickets for the AI Pipelines team via acli + Jira REST API."""
+"""Create Jira tickets via acli + Jira REST API."""
 
 from __future__ import annotations
 
@@ -13,9 +13,7 @@ import urllib.error
 import urllib.request
 
 _DEFAULT_PROJECT = "RHAI"
-_COMPONENT = "AI Pipelines"
 _TEAM_FIELD = "customfield_10001"
-_TEAM_VALUE = "ec74d716-af36-4b3c-950f-f79213d08f71-1530"
 _JIRA_BASE_URL = "https://redhat.atlassian.net"
 _VALID_PRIORITIES = ("Blocker", "Critical", "Major", "Normal", "Minor", "Trivial")
 _VALID_TYPES = ("Task", "Story", "Bug")
@@ -94,10 +92,14 @@ def _create_ticket(
     return match.group(1)
 
 
-def _build_update_payload(priority: str | None = None) -> dict[str, object]:
+def _build_update_payload(
+    component: str,
+    team: str,
+    priority: str | None = None,
+) -> dict[str, object]:
     fields: dict[str, object] = {
-        "components": [{"name": _COMPONENT}],
-        _TEAM_FIELD: _TEAM_VALUE,
+        "components": [{"name": component}],
+        _TEAM_FIELD: team,
     }
     if priority is not None:
         fields["priority"] = {"name": priority}
@@ -159,7 +161,7 @@ def _project_key(value: str) -> str:
 
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Create a Jira ticket for the AI Pipelines team.",
+        description="Create a Jira ticket.",
     )
     parser.add_argument("--summary", required=True)
     parser.add_argument("--description", required=True)
@@ -171,6 +173,8 @@ def _build_parser() -> argparse.ArgumentParser:
         dest="ticket_type",
     )
     parser.add_argument("--project", default=_DEFAULT_PROJECT, type=_project_key)
+    parser.add_argument("--component", required=True)
+    parser.add_argument("--team", required=True)
     return parser
 
 
@@ -184,7 +188,7 @@ def main() -> None:
         args.project, args.ticket_type, args.summary, args.description
     )
 
-    fields = _build_update_payload(args.priority)
+    fields = _build_update_payload(args.component, args.team, args.priority)
     _update_issue(issue_key, fields, email, token)
 
     print(f"✓ {issue_key}: {_JIRA_BASE_URL}/browse/{issue_key}")

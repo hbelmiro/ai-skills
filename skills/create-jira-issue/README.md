@@ -1,7 +1,7 @@
-# create-aipipelines-jira-issue
+# create-jira-issue
 
-Creates a Jira issue (default project RHAI) with AI Pipelines component,
-team field, and optional priority. Sprint is left empty.
+Creates a Jira issue (default project RHAI) with required component and
+team, and optional priority. Sprint is left empty.
 
 ## Contents
 
@@ -20,5 +20,5 @@ team field, and optional priority. Sprint is left empty.
 ## Install
 
 ```
-striatum install --target claude|cursor|codex quay.io/hbelmiro/create-aipipelines-jira-issue:<version>
+striatum install --target claude|cursor|codex quay.io/hbelmiro/create-jira-issue:<version>
 ```

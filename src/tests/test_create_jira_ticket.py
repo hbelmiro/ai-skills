@@ -1,4 +1,4 @@
-"""Tests for create_jira_ticket.py — Jira ticket creation for AI Pipelines."""
+"""Tests for create_jira_ticket.py — Jira ticket creation."""
 
 from __future__ import annotations
 
@@ -13,11 +13,9 @@ from typing import Self
 import create_jira_ticket as cjt
 import pytest
 from create_jira_ticket import (
-    _COMPONENT,
     _DEFAULT_PROJECT,
     _JIRA_BASE_URL,
     _TEAM_FIELD,
-    _TEAM_VALUE,
     _VALID_PRIORITIES,
     _VALID_TYPES,
     _build_parser,
@@ -28,6 +26,19 @@ from create_jira_ticket import (
     _update_issue,
     _update_issue_fields,
 )
+
+_TEST_COMPONENT = "AI Pipelines"
+_TEST_TEAM = "test-team-id"
+_REQUIRED_ARGS = [
+    "--summary",
+    "s",
+    "--description",
+    "d",
+    "--component",
+    _TEST_COMPONENT,
+    "--team",
+    _TEST_TEAM,
+]
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -253,16 +264,16 @@ class TestCreateTicket:
 
 class TestBuildUpdatePayload:
     def test_payload_with_priority(self) -> None:
-        fields = _build_update_payload("Major")
+        fields = _build_update_payload(_TEST_COMPONENT, _TEST_TEAM, "Major")
         assert fields["priority"] == {"name": "Major"}
-        assert fields["components"] == [{"name": _COMPONENT}]
-        assert fields[_TEAM_FIELD] == _TEAM_VALUE
+        assert fields["components"] == [{"name": _TEST_COMPONENT}]
+        assert fields[_TEAM_FIELD] == _TEST_TEAM
 
     def test_payload_without_priority(self) -> None:
-        fields = _build_update_payload()
+        fields = _build_update_payload(_TEST_COMPONENT, _TEST_TEAM)
         assert "priority" not in fields
-        assert fields["components"] == [{"name": _COMPONENT}]
-        assert fields[_TEAM_FIELD] == _TEAM_VALUE
+        assert fields["components"] == [{"name": _TEST_COMPONENT}]
+        assert fields[_TEAM_FIELD] == _TEST_TEAM
 
 
 # ---------------------------------------------------------------------------
@@ -373,7 +384,7 @@ class TestUpdateIssue:
             call_count += 1
 
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
-        payload = _build_update_payload("Major")
+        payload = _build_update_payload(_TEST_COMPONENT, _TEST_TEAM, "Major")
         _update_issue("RHAI-1", payload, "u@r.com", "tok")
         assert call_count == 1
 
@@ -403,7 +414,7 @@ class TestUpdateIssue:
                 )
 
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
-        payload = _build_update_payload("Major")
+        payload = _build_update_payload(_TEST_COMPONENT, _TEST_TEAM, "Major")
         _update_issue("RHAI-1", payload, "u@r.com", "tok")
         assert len(calls) == 3
 
@@ -433,7 +444,7 @@ class TestUpdateIssue:
                 )
 
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
-        fields = _build_update_payload("Major")
+        fields = _build_update_payload(_TEST_COMPONENT, _TEST_TEAM, "Major")
         _update_issue("RHAI-1", fields, "u@r.com", "tok")
         standard_call = calls[1]
         custom_call = calls[2]
@@ -475,7 +486,7 @@ class TestUpdateIssue:
                 )
 
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
-        fields = _build_update_payload("Major")
+        fields = _build_update_payload(_TEST_COMPONENT, _TEST_TEAM, "Major")
         with pytest.raises(SystemExit):
             _update_issue("RHAI-1", fields, "u@r.com", "tok")
 
@@ -498,7 +509,7 @@ class TestUpdateIssue:
             )
 
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
-        payload = _build_update_payload("Major")
+        payload = _build_update_payload(_TEST_COMPONENT, _TEST_TEAM, "Major")
         with pytest.raises(SystemExit):
             _update_issue("RHAI-1", payload, "u@r.com", "tok")
 
@@ -521,7 +532,7 @@ class TestUpdateIssue:
             )
 
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
-        payload = _build_update_payload("Major")
+        payload = _build_update_payload(_TEST_COMPONENT, _TEST_TEAM, "Major")
         with pytest.raises(SystemExit):
             _update_issue("RHAI-1", payload, "u@r.com", "tok")
 
@@ -546,44 +557,98 @@ class TestBuildParser:
 
     def test_priority_is_optional(self) -> None:
         args = _build_parser().parse_args(
-            ["--summary", "s", "--description", "d"],
+            [*_REQUIRED_ARGS],
         )
         assert args.priority is None
 
     def test_type_is_optional_with_default(self) -> None:
         args = _build_parser().parse_args(
-            ["--summary", "s", "--description", "d"],
+            [*_REQUIRED_ARGS],
         )
         assert args.ticket_type == "Task"
 
     def test_project_is_optional_with_default(self) -> None:
         args = _build_parser().parse_args(
-            ["--summary", "s", "--description", "d"],
+            [*_REQUIRED_ARGS],
         )
         assert args.project == _DEFAULT_PROJECT
 
     def test_project_value_preserved(self) -> None:
         args = _build_parser().parse_args(
-            ["--summary", "s", "--description", "d", "--project", "RHOAIENG"],
+            [*_REQUIRED_ARGS, "--project", "RHOAIENG"],
         )
         assert args.project == "RHOAIENG"
 
+    def test_requires_component(self) -> None:
+        args = [
+            "--summary",
+            "s",
+            "--description",
+            "d",
+            "--team",
+            _TEST_TEAM,
+        ]
+        with pytest.raises(SystemExit):
+            _build_parser().parse_args(args)
+
+    def test_requires_team(self) -> None:
+        args = [
+            "--summary",
+            "s",
+            "--description",
+            "d",
+            "--component",
+            _TEST_COMPONENT,
+        ]
+        with pytest.raises(SystemExit):
+            _build_parser().parse_args(args)
+
+    def test_component_value_preserved(self) -> None:
+        args = _build_parser().parse_args(
+            [
+                "--summary",
+                "s",
+                "--description",
+                "d",
+                "--component",
+                "My Comp",
+                "--team",
+                "team-id",
+            ],
+        )
+        assert args.component == "My Comp"
+
+    def test_team_value_preserved(self) -> None:
+        args = _build_parser().parse_args(
+            [
+                "--summary",
+                "s",
+                "--description",
+                "d",
+                "--component",
+                "My Comp",
+                "--team",
+                "team-id",
+            ],
+        )
+        assert args.team == "team-id"
+
     def test_project_uppercased(self) -> None:
         args = _build_parser().parse_args(
-            ["--summary", "s", "--description", "d", "--project", "rhai"],
+            [*_REQUIRED_ARGS, "--project", "rhai"],
         )
         assert args.project == "RHAI"
 
     def test_project_strips_whitespace(self) -> None:
         args = _build_parser().parse_args(
-            ["--summary", "s", "--description", "d", "--project", " rhai "],
+            [*_REQUIRED_ARGS, "--project", " rhai "],
         )
         assert args.project == "RHAI"
 
     @pytest.mark.parametrize("good", ["A", "RHAI2", "RHOAIENG"])
     def test_accepts_valid_project_key_formats(self, good: str) -> None:
         args = _build_parser().parse_args(
-            ["--summary", "s", "--description", "d", "--project", good],
+            [*_REQUIRED_ARGS, "--project", good],
         )
         assert args.project == good
 
@@ -591,17 +656,14 @@ class TestBuildParser:
     def test_rejects_invalid_project(self, bad: str) -> None:
         with pytest.raises(SystemExit):
             _build_parser().parse_args(
-                ["--summary", "s", "--description", "d", "--project", bad],
+                [*_REQUIRED_ARGS, "--project", bad],
             )
 
     def test_sprint_arg_rejected(self) -> None:
         with pytest.raises(SystemExit):
             _build_parser().parse_args(
                 [
-                    "--summary",
-                    "s",
-                    "--description",
-                    "d",
+                    *_REQUIRED_ARGS,
                     "--sprint",
                     "autodetect",
                 ],
@@ -611,10 +673,7 @@ class TestBuildParser:
     def test_accepts_valid_priorities(self, priority: str) -> None:
         args = _build_parser().parse_args(
             [
-                "--summary",
-                "s",
-                "--description",
-                "d",
+                *_REQUIRED_ARGS,
                 "--priority",
                 priority,
             ],
@@ -625,10 +684,7 @@ class TestBuildParser:
     def test_accepts_valid_types(self, ticket_type: str) -> None:
         args = _build_parser().parse_args(
             [
-                "--summary",
-                "s",
-                "--description",
-                "d",
+                *_REQUIRED_ARGS,
                 "--type",
                 ticket_type,
             ],
@@ -640,10 +696,7 @@ class TestBuildParser:
         with pytest.raises(SystemExit):
             _build_parser().parse_args(
                 [
-                    "--summary",
-                    "s",
-                    "--description",
-                    "d",
+                    *_REQUIRED_ARGS,
                     "--priority",
                     bad,
                 ],
@@ -654,10 +707,7 @@ class TestBuildParser:
         with pytest.raises(SystemExit):
             _build_parser().parse_args(
                 [
-                    "--summary",
-                    "s",
-                    "--description",
-                    "d",
+                    *_REQUIRED_ARGS,
                     "--type",
                     bad,
                 ],
@@ -677,6 +727,7 @@ class TestMain:
         priority: str | None = "Major",
         ticket_type: str | None = "Task",
         project: str | None = None,
+        component: str | None = None,
     ) -> dict[str, list[object]]:
         log: dict[str, list[object]] = {
             "email": [],
@@ -702,7 +753,16 @@ class TestMain:
             lambda k, p, e, t: log["update"].append((k, p, e, t)),
         )
 
-        argv = ["--summary", "sum", "--description", "desc"]
+        argv = [
+            "--summary",
+            "sum",
+            "--description",
+            "desc",
+            "--component",
+            component or _TEST_COMPONENT,
+            "--team",
+            _TEST_TEAM,
+        ]
         if priority:
             argv.extend(["--priority", priority])
         if ticket_type:
@@ -730,6 +790,10 @@ class TestMain:
         assert update_args[0] == "RHAI-1"
         assert update_args[2] == "u@r.com"
         assert update_args[3] == "tok"
+        fields = update_args[1]
+        assert isinstance(fields, dict)
+        assert fields["components"] == [{"name": _TEST_COMPONENT}]
+        assert fields[_TEAM_FIELD] == _TEST_TEAM
         out = capsys.readouterr().out
         assert "RHAI-1" in out
 
@@ -762,6 +826,20 @@ class TestMain:
         out = capsys.readouterr().out
         assert "RHAI-1" in out
 
+    def test_full_flow_custom_component_reaches_update_payload(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        log = self._patch_all(monkeypatch, component="Other Component")
+        from create_jira_ticket import main
+
+        main()
+        update_args = log["update"][0]
+        assert isinstance(update_args, tuple)
+        fields = update_args[1]
+        assert isinstance(fields, dict)
+        assert fields["components"] == [{"name": "Other Component"}]
+
     def test_full_flow_priority_reaches_update_payload(
         self,
         monkeypatch: pytest.MonkeyPatch,
@@ -788,10 +866,7 @@ class TestMain:
             "sys.argv",
             [
                 "create_jira_ticket.py",
-                "--summary",
-                "s",
-                "--description",
-                "d",
+                *_REQUIRED_ARGS,
                 "--priority",
                 "Major",
             ],
