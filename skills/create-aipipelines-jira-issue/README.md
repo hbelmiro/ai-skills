@@ -1,7 +1,7 @@
 # create-aipipelines-jira-issue
 
-Creates a Jira issue in the RHOAIENG project with AI Pipelines component,
-team field, priority, and optional sprint assignment.
+Creates a Jira issue (default project RHAI) with AI Pipelines component,
+team field, and optional priority. Sprint is left empty.
 
 ## Contents
 

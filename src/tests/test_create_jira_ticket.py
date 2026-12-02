@@ -13,11 +13,9 @@ from typing import Self
 import create_jira_ticket as cjt
 import pytest
 from create_jira_ticket import (
-    _BOARD_ID,
     _COMPONENT,
+    _DEFAULT_PROJECT,
     _JIRA_BASE_URL,
-    _PROJECT,
-    _SPRINT_FIELD,
     _TEAM_FIELD,
     _TEAM_VALUE,
     _VALID_PRIORITIES,
@@ -27,7 +25,6 @@ from create_jira_ticket import (
     _create_ticket,
     _get_api_token,
     _get_email,
-    _resolve_sprint,
     _update_issue,
     _update_issue_fields,
 )
@@ -73,10 +70,6 @@ def _keychain_output(token: str) -> str:
     return f"go-keyring-base64:{encoded}\n"
 
 
-def _sprint_api_body(sprints: list[dict[str, str | int]]) -> bytes:
-    return json.dumps({"values": sprints}).encode()
-
-
 def _acli_create_output(key: str) -> str:
     return f"✓ Work item {key} created: https://redhat.atlassian.net/browse/{key}\n"
 
@@ -84,12 +77,8 @@ def _acli_create_output(key: str) -> str:
 class _FakeHTTPResponse:
     """Minimal fake for urllib.request.urlopen return value."""
 
-    def __init__(self, status: int = 204, body: bytes = b"") -> None:
+    def __init__(self, status: int = 204) -> None:
         self.status = status
-        self._body = body
-
-    def read(self) -> bytes:
-        return self._body
 
     def __enter__(self) -> Self:
         return self
@@ -197,12 +186,44 @@ class TestGetApiToken:
 class TestCreateTicket:
     def test_parses_issue_key(self, monkeypatch: pytest.MonkeyPatch) -> None:
         _, fake = _fake_run_factory(
-            {"acli": _acli_create_output("RHOAIENG-12345")},
+            {"acli": _acli_create_output("RHAI-12345")},
         )
         monkeypatch.setattr(cjt, "_run", fake)
-        assert _create_ticket("Task", "summary", "desc") == "RHOAIENG-12345"
+        assert _create_ticket("RHAI", "Task", "summary", "desc") == "RHAI-12345"
+
+    def test_parses_issue_key_for_custom_project(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        _, fake = _fake_run_factory(
+            {"acli": _acli_create_output("RHOAIENG-7")},
+        )
+        monkeypatch.setattr(cjt, "_run", fake)
+        assert _create_ticket("RHOAIENG", "Task", "s", "d") == "RHOAIENG-7"
 
     def test_passes_correct_args_to_acli(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        calls, fake = _fake_run_factory(
+            {"acli": _acli_create_output("RHAI-1")},
+        )
+        monkeypatch.setattr(cjt, "_run", fake)
+        _create_ticket("RHAI", "Bug", "my summary", "my desc")
+        argv = calls[0]
+        assert argv[0] == "acli"
+        assert "workitem" in argv
+        assert "create" in argv
+        assert "-p" in argv
+        assert "RHAI" in argv
+        assert "-t" in argv
+        assert "Bug" in argv
+        assert "-s" in argv
+        assert "my summary" in argv
+        assert "-d" in argv
+        assert "my desc" in argv
+
+    def test_passes_custom_project_to_acli(
         self,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
@@ -210,19 +231,10 @@ class TestCreateTicket:
             {"acli": _acli_create_output("RHOAIENG-1")},
         )
         monkeypatch.setattr(cjt, "_run", fake)
-        _create_ticket("Bug", "my summary", "my desc")
+        _create_ticket("RHOAIENG", "Task", "s", "d")
         argv = calls[0]
-        assert argv[0] == "acli"
-        assert "workitem" in argv
-        assert "create" in argv
-        assert "-p" in argv
-        assert _PROJECT in argv
-        assert "-t" in argv
-        assert "Bug" in argv
-        assert "-s" in argv
-        assert "my summary" in argv
-        assert "-d" in argv
-        assert "my desc" in argv
+        p_index = argv.index("-p")
+        assert argv[p_index + 1] == "RHOAIENG"
 
     def test_exits_when_key_not_found(
         self,
@@ -231,158 +243,7 @@ class TestCreateTicket:
         _, fake = _fake_run_factory({"acli": "unexpected output\n"})
         monkeypatch.setattr(cjt, "_run", fake)
         with pytest.raises(SystemExit):
-            _create_ticket("Task", "s", "d")
-
-
-# ---------------------------------------------------------------------------
-# TestResolveSprint
-# ---------------------------------------------------------------------------
-
-
-class TestResolveSprint:
-    def test_autodetect_returns_first_active(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        sprints = [{"id": 68645, "name": "Sprint 42", "state": "active"}]
-        requests: list[urllib.request.Request] = []
-
-        def fake_urlopen(req: urllib.request.Request) -> _FakeHTTPResponse:
-            requests.append(req)
-            return _FakeHTTPResponse(200, _sprint_api_body(sprints))
-
-        monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
-        assert _resolve_sprint("autodetect", "u@r.com", "tok") == 68645
-        assert "state=active" in requests[0].full_url
-        assert "state=active%2Cfuture" not in requests[0].full_url
-        assert "state=active,future" not in requests[0].full_url
-
-    def test_autodetect_picks_first_when_multiple(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        sprints = [
-            {"id": 100, "name": "Sprint 10", "state": "active"},
-            {"id": 200, "name": "Sprint 11", "state": "active"},
-        ]
-
-        def fake_urlopen(req: urllib.request.Request) -> _FakeHTTPResponse:
-            return _FakeHTTPResponse(200, _sprint_api_body(sprints))
-
-        monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
-        assert _resolve_sprint("autodetect", "u@r.com", "tok") == 100
-
-    def test_autodetect_exits_when_no_active(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        def fake_urlopen(req: urllib.request.Request) -> _FakeHTTPResponse:
-            return _FakeHTTPResponse(200, _sprint_api_body([]))
-
-        monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
-        with pytest.raises(SystemExit):
-            _resolve_sprint("autodetect", "u@r.com", "tok")
-
-    def test_named_sprint_returns_matching_id(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        sprints = [
-            {"id": 100, "name": "Sprint 1", "state": "active"},
-            {"id": 200, "name": "Sprint 2", "state": "future"},
-        ]
-
-        def fake_urlopen(req: urllib.request.Request) -> _FakeHTTPResponse:
-            return _FakeHTTPResponse(200, _sprint_api_body(sprints))
-
-        monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
-        assert _resolve_sprint("Sprint 2", "u@r.com", "tok") == 200
-
-    def test_named_sprint_queries_active_and_future(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        sprints = [{"id": 1, "name": "X", "state": "future"}]
-        requests: list[urllib.request.Request] = []
-
-        def fake_urlopen(req: urllib.request.Request) -> _FakeHTTPResponse:
-            requests.append(req)
-            return _FakeHTTPResponse(200, _sprint_api_body(sprints))
-
-        monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
-        _resolve_sprint("X", "u@r.com", "tok")
-        url = requests[0].full_url
-        assert "state=active%2Cfuture" in url or "state=active,future" in url
-
-    def test_named_sprint_exits_when_not_found(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        sprints = [{"id": 1, "name": "Sprint A", "state": "active"}]
-
-        def fake_urlopen(req: urllib.request.Request) -> _FakeHTTPResponse:
-            return _FakeHTTPResponse(200, _sprint_api_body(sprints))
-
-        monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
-        with pytest.raises(SystemExit):
-            _resolve_sprint("Nonexistent", "u@r.com", "tok")
-        err = capsys.readouterr().err
-        assert "Sprint A" in err
-
-    def test_constructs_correct_url(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        sprints = [{"id": 1, "name": "S", "state": "active"}]
-        requests: list[urllib.request.Request] = []
-
-        def fake_urlopen(req: urllib.request.Request) -> _FakeHTTPResponse:
-            requests.append(req)
-            return _FakeHTTPResponse(200, _sprint_api_body(sprints))
-
-        monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
-        _resolve_sprint("autodetect", "u@r.com", "tok")
-        url = requests[0].full_url
-        expected = f"{_JIRA_BASE_URL}/rest/agile/1.0/board/{_BOARD_ID}/sprint"
-        assert url.startswith(expected)
-
-    def test_sends_basic_auth(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        sprints = [{"id": 1, "name": "S", "state": "active"}]
-        requests: list[urllib.request.Request] = []
-
-        def fake_urlopen(req: urllib.request.Request) -> _FakeHTTPResponse:
-            requests.append(req)
-            return _FakeHTTPResponse(200, _sprint_api_body(sprints))
-
-        monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
-        _resolve_sprint("autodetect", "me@x.com", "secret")
-        auth = requests[0].get_header("Authorization")
-        expected = base64.b64encode(b"me@x.com:secret").decode()
-        assert auth == f"Basic {expected}"
-
-    def test_exits_on_http_error(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        def fake_urlopen(req: urllib.request.Request) -> _FakeHTTPResponse:
-            raise urllib.error.HTTPError(
-                req.full_url,
-                403,
-                "Forbidden",
-                Message(),
-                None,
-            )
-
-        monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
-        with pytest.raises(SystemExit):
-            _resolve_sprint("autodetect", "u@r.com", "tok")
-        err = capsys.readouterr().err
-        assert "403" in err
+            _create_ticket("RHAI", "Task", "s", "d")
 
 
 # ---------------------------------------------------------------------------
@@ -391,28 +252,15 @@ class TestResolveSprint:
 
 
 class TestBuildUpdatePayload:
-    def test_payload_without_sprint(self) -> None:
+    def test_payload_with_priority(self) -> None:
         fields = _build_update_payload("Major")
         assert fields["priority"] == {"name": "Major"}
         assert fields["components"] == [{"name": _COMPONENT}]
         assert fields[_TEAM_FIELD] == _TEAM_VALUE
-        assert _SPRINT_FIELD not in fields
-
-    def test_payload_with_sprint(self) -> None:
-        fields = _build_update_payload("Blocker", sprint_id=68645)
-        assert fields[_SPRINT_FIELD] == 68645
-        assert fields["priority"] == {"name": "Blocker"}
 
     def test_payload_without_priority(self) -> None:
         fields = _build_update_payload()
         assert "priority" not in fields
-        assert fields["components"] == [{"name": _COMPONENT}]
-        assert fields[_TEAM_FIELD] == _TEAM_VALUE
-
-    def test_payload_with_sprint_without_priority(self) -> None:
-        fields = _build_update_payload(sprint_id=68645)
-        assert "priority" not in fields
-        assert fields[_SPRINT_FIELD] == 68645
         assert fields["components"] == [{"name": _COMPONENT}]
         assert fields[_TEAM_FIELD] == _TEAM_VALUE
 
@@ -432,7 +280,7 @@ class TestUpdateIssueFields:
 
         monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
         _update_issue_fields(
-            "RHOAIENG-1", {"priority": {"name": "Major"}}, "u@r.com", "tok"
+            "RHAI-1", {"priority": {"name": "Major"}}, "u@r.com", "tok"
         )
 
     def test_constructs_correct_url(
@@ -446,8 +294,8 @@ class TestUpdateIssueFields:
             return _FakeHTTPResponse(204)
 
         monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
-        _update_issue_fields("RHOAIENG-999", {}, "u@r.com", "tok")
-        assert requests[0].full_url == f"{_JIRA_BASE_URL}/rest/api/3/issue/RHOAIENG-999"
+        _update_issue_fields("RHAI-999", {}, "u@r.com", "tok")
+        assert requests[0].full_url == f"{_JIRA_BASE_URL}/rest/api/3/issue/RHAI-999"
 
     def test_sends_put_with_json(
         self,
@@ -461,7 +309,7 @@ class TestUpdateIssueFields:
 
         monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
         fields: dict[str, object] = {"priority": {"name": "Minor"}}
-        _update_issue_fields("RHOAIENG-1", fields, "u@r.com", "tok")
+        _update_issue_fields("RHAI-1", fields, "u@r.com", "tok")
         req = requests[0]
         assert req.get_method() == "PUT"
         assert req.get_header("Content-type") == "application/json"
@@ -480,7 +328,7 @@ class TestUpdateIssueFields:
             return _FakeHTTPResponse(204)
 
         monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
-        _update_issue_fields("RHOAIENG-1", {}, "me@x.com", "secret")
+        _update_issue_fields("RHAI-1", {}, "me@x.com", "secret")
         auth = requests[0].get_header("Authorization")
         expected = base64.b64encode(b"me@x.com:secret").decode()
         assert auth == f"Basic {expected}"
@@ -500,7 +348,7 @@ class TestUpdateIssueFields:
 
         monkeypatch.setattr(cjt.urllib.request, "urlopen", fake_urlopen)
         with pytest.raises(urllib.error.HTTPError):
-            _update_issue_fields("RHOAIENG-1", {}, "u@r.com", "tok")
+            _update_issue_fields("RHAI-1", {}, "u@r.com", "tok")
 
 
 # ---------------------------------------------------------------------------
@@ -525,8 +373,8 @@ class TestUpdateIssue:
             call_count += 1
 
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
-        payload = _build_update_payload("Major", sprint_id=100)
-        _update_issue("RHOAIENG-1", payload, "u@r.com", "tok")
+        payload = _build_update_payload("Major")
+        _update_issue("RHAI-1", payload, "u@r.com", "tok")
         assert call_count == 1
 
     def test_retries_on_500(
@@ -555,8 +403,8 @@ class TestUpdateIssue:
                 )
 
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
-        payload = _build_update_payload("Major", sprint_id=100)
-        _update_issue("RHOAIENG-1", payload, "u@r.com", "tok")
+        payload = _build_update_payload("Major")
+        _update_issue("RHAI-1", payload, "u@r.com", "tok")
         assert len(calls) == 3
 
     def test_split_separates_standard_from_custom_fields(
@@ -585,8 +433,8 @@ class TestUpdateIssue:
                 )
 
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
-        fields = _build_update_payload("Major", sprint_id=100)
-        _update_issue("RHOAIENG-1", fields, "u@r.com", "tok")
+        fields = _build_update_payload("Major")
+        _update_issue("RHAI-1", fields, "u@r.com", "tok")
         standard_call = calls[1]
         custom_call = calls[2]
         assert "priority" in standard_call
@@ -594,7 +442,6 @@ class TestUpdateIssue:
         assert not any(k.startswith("customfield_") for k in standard_call)
         assert all(k.startswith("customfield_") for k in custom_call)
         assert _TEAM_FIELD in custom_call
-        assert _SPRINT_FIELD in custom_call
 
     def test_exits_when_second_split_call_fails(
         self,
@@ -628,9 +475,9 @@ class TestUpdateIssue:
                 )
 
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
-        fields = _build_update_payload("Major", sprint_id=100)
+        fields = _build_update_payload("Major")
         with pytest.raises(SystemExit):
-            _update_issue("RHOAIENG-1", fields, "u@r.com", "tok")
+            _update_issue("RHAI-1", fields, "u@r.com", "tok")
 
     def test_exits_on_non_500(
         self,
@@ -653,7 +500,7 @@ class TestUpdateIssue:
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
         payload = _build_update_payload("Major")
         with pytest.raises(SystemExit):
-            _update_issue("RHOAIENG-1", payload, "u@r.com", "tok")
+            _update_issue("RHAI-1", payload, "u@r.com", "tok")
 
     def test_exits_when_split_calls_also_fail(
         self,
@@ -674,9 +521,9 @@ class TestUpdateIssue:
             )
 
         monkeypatch.setattr(cjt, "_update_issue_fields", fake_update)
-        payload = _build_update_payload("Major", sprint_id=100)
+        payload = _build_update_payload("Major")
         with pytest.raises(SystemExit):
-            _update_issue("RHOAIENG-1", payload, "u@r.com", "tok")
+            _update_issue("RHAI-1", payload, "u@r.com", "tok")
 
 
 # ---------------------------------------------------------------------------
@@ -688,41 +535,77 @@ class TestBuildParser:
     def test_requires_summary(self) -> None:
         with pytest.raises(SystemExit):
             _build_parser().parse_args(
-                ["--description", "d", "--priority", "Major", "--type", "Task"],
+                ["--description", "d", "--priority", "Major"],
             )
 
     def test_requires_description(self) -> None:
         with pytest.raises(SystemExit):
             _build_parser().parse_args(
-                ["--summary", "s", "--priority", "Major", "--type", "Task"],
+                ["--summary", "s", "--priority", "Major"],
             )
 
     def test_priority_is_optional(self) -> None:
         args = _build_parser().parse_args(
-            ["--summary", "s", "--description", "d", "--type", "Task"],
+            ["--summary", "s", "--description", "d"],
         )
         assert args.priority is None
 
-    def test_requires_type(self) -> None:
+    def test_type_is_optional_with_default(self) -> None:
+        args = _build_parser().parse_args(
+            ["--summary", "s", "--description", "d"],
+        )
+        assert args.ticket_type == "Task"
+
+    def test_project_is_optional_with_default(self) -> None:
+        args = _build_parser().parse_args(
+            ["--summary", "s", "--description", "d"],
+        )
+        assert args.project == _DEFAULT_PROJECT
+
+    def test_project_value_preserved(self) -> None:
+        args = _build_parser().parse_args(
+            ["--summary", "s", "--description", "d", "--project", "RHOAIENG"],
+        )
+        assert args.project == "RHOAIENG"
+
+    def test_project_uppercased(self) -> None:
+        args = _build_parser().parse_args(
+            ["--summary", "s", "--description", "d", "--project", "rhai"],
+        )
+        assert args.project == "RHAI"
+
+    def test_project_strips_whitespace(self) -> None:
+        args = _build_parser().parse_args(
+            ["--summary", "s", "--description", "d", "--project", " rhai "],
+        )
+        assert args.project == "RHAI"
+
+    @pytest.mark.parametrize("good", ["A", "RHAI2", "RHOAIENG"])
+    def test_accepts_valid_project_key_formats(self, good: str) -> None:
+        args = _build_parser().parse_args(
+            ["--summary", "s", "--description", "d", "--project", good],
+        )
+        assert args.project == good
+
+    @pytest.mark.parametrize("bad", ["", "  ", "1X", "RH-AI", "rh ai"])
+    def test_rejects_invalid_project(self, bad: str) -> None:
         with pytest.raises(SystemExit):
             _build_parser().parse_args(
-                ["--summary", "s", "--description", "d", "--priority", "Major"],
+                ["--summary", "s", "--description", "d", "--project", bad],
             )
 
-    def test_sprint_is_optional(self) -> None:
-        args = _build_parser().parse_args(
-            [
-                "--summary",
-                "s",
-                "--description",
-                "d",
-                "--priority",
-                "Major",
-                "--type",
-                "Task",
-            ],
-        )
-        assert args.sprint is None
+    def test_sprint_arg_rejected(self) -> None:
+        with pytest.raises(SystemExit):
+            _build_parser().parse_args(
+                [
+                    "--summary",
+                    "s",
+                    "--description",
+                    "d",
+                    "--sprint",
+                    "autodetect",
+                ],
+            )
 
     @pytest.mark.parametrize("priority", _VALID_PRIORITIES)
     def test_accepts_valid_priorities(self, priority: str) -> None:
@@ -734,8 +617,6 @@ class TestBuildParser:
                 "d",
                 "--priority",
                 priority,
-                "--type",
-                "Task",
             ],
         )
         assert args.priority == priority
@@ -748,8 +629,6 @@ class TestBuildParser:
                 "s",
                 "--description",
                 "d",
-                "--priority",
-                "Major",
                 "--type",
                 ticket_type,
             ],
@@ -767,8 +646,6 @@ class TestBuildParser:
                     "d",
                     "--priority",
                     bad,
-                    "--type",
-                    "Task",
                 ],
             )
 
@@ -781,29 +658,10 @@ class TestBuildParser:
                     "s",
                     "--description",
                     "d",
-                    "--priority",
-                    "Major",
                     "--type",
                     bad,
                 ],
             )
-
-    def test_sprint_value_preserved(self) -> None:
-        args = _build_parser().parse_args(
-            [
-                "--summary",
-                "s",
-                "--description",
-                "d",
-                "--priority",
-                "Major",
-                "--type",
-                "Task",
-                "--sprint",
-                "autodetect",
-            ],
-        )
-        assert args.sprint == "autodetect"
 
 
 # ---------------------------------------------------------------------------
@@ -817,12 +675,12 @@ class TestMain:
         monkeypatch: pytest.MonkeyPatch,
         *,
         priority: str | None = "Major",
-        sprint: str | None = None,
+        ticket_type: str | None = "Task",
+        project: str | None = None,
     ) -> dict[str, list[object]]:
         log: dict[str, list[object]] = {
             "email": [],
             "token": [],
-            "sprint": [],
             "create": [],
             "update": [],
         }
@@ -835,13 +693,8 @@ class TestMain:
         )
         monkeypatch.setattr(
             cjt,
-            "_resolve_sprint",
-            lambda s, e, t: (log["sprint"].append(s), 999)[1],
-        )
-        monkeypatch.setattr(
-            cjt,
             "_create_ticket",
-            lambda t, s, d: (log["create"].append((t, s, d)), "RHOAIENG-1")[1],
+            lambda p, t, s, d: (log["create"].append((p, t, s, d)), "RHAI-1")[1],
         )
         monkeypatch.setattr(
             cjt,
@@ -849,45 +702,46 @@ class TestMain:
             lambda k, p, e, t: log["update"].append((k, p, e, t)),
         )
 
-        argv = ["--summary", "sum", "--description", "desc", "--type", "Task"]
+        argv = ["--summary", "sum", "--description", "desc"]
         if priority:
             argv.extend(["--priority", priority])
-        if sprint:
-            argv.extend(["--sprint", sprint])
+        if ticket_type:
+            argv.extend(["--type", ticket_type])
+        if project:
+            argv.extend(["--project", project])
         monkeypatch.setattr("sys.argv", ["create_jira_ticket.py", *argv])
         return log
 
-    def test_full_flow_without_sprint(
+    def test_full_flow_defaults(
         self,
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        log = self._patch_all(monkeypatch)
+        log = self._patch_all(monkeypatch, priority=None, ticket_type=None)
         from create_jira_ticket import main
 
         main()
         assert log["email"]
         assert log["token"]
-        assert not log["sprint"]
-        assert log["create"] == [("Task", "sum", "desc")]
+        assert log["create"] == [(_DEFAULT_PROJECT, "Task", "sum", "desc")]
         assert log["update"]
         update_args = log["update"][0]
         assert isinstance(update_args, tuple)
-        assert update_args[0] == "RHOAIENG-1"
+        assert update_args[0] == "RHAI-1"
         assert update_args[2] == "u@r.com"
         assert update_args[3] == "tok"
         out = capsys.readouterr().out
-        assert "RHOAIENG-1" in out
+        assert "RHAI-1" in out
 
-    def test_full_flow_with_sprint(
+    def test_full_flow_custom_project_and_type(
         self,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        log = self._patch_all(monkeypatch, sprint="autodetect")
+        log = self._patch_all(monkeypatch, ticket_type="Bug", project="RHOAIENG")
         from create_jira_ticket import main
 
         main()
-        assert log["sprint"] == ["autodetect"]
+        assert log["create"] == [("RHOAIENG", "Bug", "sum", "desc")]
 
     def test_full_flow_without_priority(
         self,
@@ -898,15 +752,29 @@ class TestMain:
         from create_jira_ticket import main
 
         main()
-        assert log["create"] == [("Task", "sum", "desc")]
+        assert log["create"] == [("RHAI", "Task", "sum", "desc")]
         update_args = log["update"][0]
         assert isinstance(update_args, tuple)
-        assert update_args[0] == "RHOAIENG-1"
+        assert update_args[0] == "RHAI-1"
         fields = update_args[1]
         assert isinstance(fields, dict)
         assert "priority" not in fields
         out = capsys.readouterr().out
-        assert "RHOAIENG-1" in out
+        assert "RHAI-1" in out
+
+    def test_full_flow_priority_reaches_update_payload(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        log = self._patch_all(monkeypatch, priority="Major")
+        from create_jira_ticket import main
+
+        main()
+        update_args = log["update"][0]
+        assert isinstance(update_args, tuple)
+        fields = update_args[1]
+        assert isinstance(fields, dict)
+        assert fields["priority"] == {"name": "Major"}
 
     def test_email_failure_exits_early(
         self,
@@ -926,8 +794,6 @@ class TestMain:
                 "d",
                 "--priority",
                 "Major",
-                "--type",
-                "Task",
             ],
         )
         with pytest.raises(SystemExit):

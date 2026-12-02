@@ -54,8 +54,8 @@ This file tracks AI agents and skills within the monorepo.
   `<project>/.hbelmiro/reviews/`; does not commit or push.
 - `create-aipipelines-jira-issue` (Automation, Active) in
   `skills/create-aipipelines-jira-issue/`
-  Creates Jira issues in RHOAIENG with AI Pipelines component, team,
-  priority, and optional sprint; invokes bundled Python CLI script.
+  Creates Jira issues (default project RHAI) with AI Pipelines component,
+  team, and optional priority; invokes bundled Python CLI script.
 - `ask-dont-assume` (Feedback, Active) in `memories/ask-dont-assume/`
   Memory artifact encouraging the agent to ask the user for clarification
   instead of making assumptions when facing ambiguity.
