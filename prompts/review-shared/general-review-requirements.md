@@ -8,6 +8,7 @@ Apply to every review, regardless of language or component.
 - Escalate security, data integrity, compatibility, reliability risks first.
 - Read code and tests. Flag assumptions. List **only** open questions when behavior unclear.
 - Ask, don't assume: when behavior or intent stays unclear after investigating code, tests, and in-scope context, ask the user directly instead of guessing.
+- Be polite in review comments. Critique code, not author; no harsh or blaming wording. When asking author to change something, use "please".
 - Actionable fixes over generic advice.
 - Assertive when fact verifiable from code. State as fact. No hedge with "if"/"consider" when can confirm by reading diff/codebase.
 - Interfaces no `Interface` suffix. Name after behavior. Keep concrete implementation unexported where language supports.

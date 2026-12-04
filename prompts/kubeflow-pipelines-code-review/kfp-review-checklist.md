@@ -12,11 +12,13 @@ Apply every check explicit, even when file not obvious match.
 - For `backend/src/agent/persistence/`, review schema migrations, lineage updates, and idempotency of writes.
 - For run/job fields (example `plugins_input` and `plugins_output`), ensure every create and update write path persists fields consistent with same nil/NULL handling.
 - Flag silent defaulting on persistence or validation errors; prefer propagating errors.
+- Flag raw SQL, schema migrations, or ORM features that behave differently on MariaDB vs MySQL (the default KFP DB) — RHOAI downstream customers run MariaDB.
+- Flag MySQL-only syntax/features (CTE/JSON functions, charset/collation, index limits) unsupported or different on MariaDB.
 
 ## Scheduling and Execution
 
 - For `backend/src/crd/controller/scheduledworkflow/`, verify CRD versioning and reconcile behavior remain backward compatible.
-- If one-off run behavior changes, check whether recurring runs need parity; raise uncertainty explicit.
+- Always check recurring-run parity when run/execution paths change; raise uncertainty explicit.
 - For cache and execution paths, verify cache-key stability, artifact hashing inputs, and observability for cache hits/misses.
 - Identify cache opportunities and verify invalidation scope and lifecycle correctness.
 
