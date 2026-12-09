@@ -64,6 +64,7 @@ Every structural finding **must** include concrete alternative — state what co
 - **File size check**: diff pushes file past 1,000 lines = flag with current line count + split suggestion.
 - **State model clarity**: flag new mode flags or enum-driven dispatch that multiply `if mode == X` checks across codebase instead of consolidating behavior behind state type.
 - **Unnecessary sequential orchestration**: flag step-by-step coordination where operations independent and could run parallel, or multiple updates could be single atomic operation.
+- **Inline cross-language code**: flag non-trivial Python embedded in bash scripts (heredocs, `python -c`) or bash embedded in GH Actions/workflows (`run:` blocks) — multi-branch logic, error handling, or roughly more than 10 lines. Suggest extraction to a proper `.py`/`.sh` file invoked by the script or workflow. Trivial one-liner snippets exempt.
 
 ## Mandatory Broken Link Check
 
