@@ -11,6 +11,7 @@ Use for working-tree, staged, or branch-range reviews without a PR URL.
 2. Read and execute [`generic-review-checklist.md`](generic-review-checklist.md). For a handoff from `pr-review`, skip Git diff acquisition and use the complete `gh pr diff` already collected.
 3. Read [`../../prompts/review-shared/general-review-requirements.md`](../../prompts/review-shared/general-review-requirements.md).
 4. Route after inspecting changed paths:
+   - RHDS-mirrored repo: [`../../prompts/rhoai-code-review/PROMPT.md`](../../prompts/rhoai-code-review/PROMPT.md) (detection signals in its Scope)
    - KFP/DSP: [`../../prompts/kubeflow-pipelines-code-review/PROMPT.md`](../../prompts/kubeflow-pipelines-code-review/PROMPT.md)
    - Go: [`../../prompts/go-code-review/PROMPT.md`](../../prompts/go-code-review/PROMPT.md)
    - Python: [`../../prompts/python-code-review/PROMPT.md`](../../prompts/python-code-review/PROMPT.md)

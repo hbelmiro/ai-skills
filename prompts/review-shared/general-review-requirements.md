@@ -47,6 +47,10 @@ Apply to every review, regardless of language or component.
 - Prefer parameterized queries, safe template contexts, argument-array process APIs. Flag string concatenation into interpreters.
 - Assertive when verifiable from diff/codebase. Cite file:line for each finding.
 
+## Mandatory Fork-Portability Check (conditional)
+
+- Only when repo has an RHDS mirror (`opendatahub-io` upstream, `red-hat-data-services` fork): apply [`../rhoai-code-review/rhoai-review-checklist.md`](../rhoai-code-review/rhoai-review-checklist.md). Otherwise skip this check.
+
 ## Mandatory Structural Quality Check
 
 Look beyond correctness for structural regressions, missed simplification opportunities.
@@ -60,6 +64,7 @@ Every structural finding **must** include concrete alternative — state what co
 - **File size check**: diff pushes file past 1,000 lines = flag with current line count + split suggestion.
 - **State model clarity**: flag new mode flags or enum-driven dispatch that multiply `if mode == X` checks across codebase instead of consolidating behavior behind state type.
 - **Unnecessary sequential orchestration**: flag step-by-step coordination where operations independent and could run parallel, or multiple updates could be single atomic operation.
+- **Inline cross-language code**: flag non-trivial Python embedded in bash scripts (heredocs, `python -c`) or bash embedded in GH Actions/workflows (`run:` blocks) — multi-branch logic, error handling, or roughly more than 10 lines. Suggest extraction to a proper `.py`/`.sh` file invoked by the script or workflow. Trivial one-liner snippets exempt.
 
 ## Mandatory Broken Link Check
 

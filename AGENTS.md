@@ -25,6 +25,11 @@ This file tracks AI agents and skills within the monorepo.
   `prompts/kubeflow-pipelines-code-review/`
   KFP review workflow layered on Go and Python baseline checks plus
   control-plane rules.
+- `rhoai-code-review` (Code Review, Active) in
+  `prompts/rhoai-code-review/`
+  RHOAI-specific ruleset; fork-portability checks for repos mirrored
+  from `opendatahub-io/*` into `red-hat-data-services/*`; applied
+  conditionally via `generic-review` routing.
 - `plan` (Development, Active) in `prompts/plan/`
   Implementation planning prompt: outline steps before acting and get
   explicit user approval before proceeding.
@@ -82,8 +87,10 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
 - `python-code-review` -> `review-shared`
 - `kubeflow-pipelines-code-review` ->
   `go-code-review`, `python-code-review`
+- `rhoai-code-review` -> `review-shared`
 - `generic-review` ->
   `diff-acquisition`, `review-shared`,
+  `rhoai-code-review`,
   `kubeflow-pipelines-code-review`,
   `go-code-review`, `python-code-review`
 - `pr-review` -> `generic-review`
@@ -102,7 +109,8 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
   `review-shared`, `diff-acquisition`, `plan`
 - **Layer 1 (language):** `go-code-review`, `python-code-review`
 - **Layer 2 (domain orchestration):**
-  `kubeflow-pipelines-code-review`, `generic-review`
+  `kubeflow-pipelines-code-review`,
+  `rhoai-code-review`, `generic-review`
 - **Layer 3 (entry workflows):** `pr-review`, `tdd`
 - **Layer 4 (fix workflows):** `fix-pr-comments`, `review-and-fix`,
   `pr-review-to-file`
@@ -116,6 +124,7 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
   in `review-operations`.
 - Keep language-specific checks in
   `go-code-review` and `python-code-review`.
+- Keep RHOAI-specific checks in `rhoai-code-review`.
 - Keep diff-acquisition steps in `diff-acquisition`.
 - Keep routing/orchestration logic in `generic-review`.
 - Keep implementation planning and approval gate in `plan`.
@@ -139,6 +148,10 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
   language-specific checks only.
 - `kubeflow-pipelines-code-review` owns:
   KFP-specific checks only; rely on Go/Python skills for language baseline.
+- `rhoai-code-review` owns:
+  RHOAI-specific rules only (currently fork-portability checks for repos
+  with an RHDS mirror); rely on `review-shared` for general requirements
+  and output template; `generic-review` routes to it conditionally.
 - `pr-review` owns:
   PR metadata/thread collection only; rely on `generic-review` for findings.
 - `plan` owns:

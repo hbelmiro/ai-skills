@@ -1,0 +1,15 @@
+{
+  "apiVersion": "striatum.dev/v1alpha2",
+  "kind": "Prompt",
+  "metadata": {
+    "name": "rhoai-code-review",
+    "version": "999-SNAPSHOT"
+  },
+  "spec": {
+    "entrypoint": "PROMPT.md",
+    "files": ["PROMPT.md", "rhoai-review-checklist.md"]
+  },
+  "dependencies": [
+    { "source": "oci", "registry": "quay.io/hbelmiro", "repository": "review-shared", "tag": "999-SNAPSHOT" }
+  ]
+}
