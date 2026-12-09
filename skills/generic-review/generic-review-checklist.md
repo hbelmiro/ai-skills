@@ -8,6 +8,7 @@ Read and apply [`../../prompts/diff-acquisition/diff-acquisition.md`](../../prom
 
 ## Mandatory diff review
 
+- Repo has an RHDS mirror: apply [`../../prompts/rhoai-code-review/rhoai-review-checklist.md`](../../prompts/rhoai-code-review/rhoai-review-checklist.md).
 - Review **full** diff before reporting findings.
 - Build hypotheses only **after** full-diff pass.
 - Avoid selective confirmation from isolated snippets.

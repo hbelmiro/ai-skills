@@ -47,6 +47,10 @@ Apply to every review, regardless of language or component.
 - Prefer parameterized queries, safe template contexts, argument-array process APIs. Flag string concatenation into interpreters.
 - Assertive when verifiable from diff/codebase. Cite file:line for each finding.
 
+## Mandatory Fork-Portability Check (conditional)
+
+- Only when repo has an RHDS mirror (`opendatahub-io` upstream, `red-hat-data-services` fork): apply [`../rhoai-code-review/rhoai-review-checklist.md`](../rhoai-code-review/rhoai-review-checklist.md). Otherwise skip this check.
+
 ## Mandatory Structural Quality Check
 
 Look beyond correctness for structural regressions, missed simplification opportunities.
