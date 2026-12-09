@@ -33,7 +33,8 @@ silently correct review itself.
 ## Signal-to-noise
 
 - Every finding actionable: identifies concrete problem and concrete fix or question.
-- Each finding is 1–3 sentences. Trim restated code, filler, and generic advice without specific code reference.
+- Each finding stays under 1–3 sentences, default one short sentence: location + problem + fix. Trim restated code, filler, and generic advice without specific code reference.
+- No preamble before the first finding, no recap after the last, no praise inside findings.
 - Nitpicks that no affect correctness, security, or maintainability removed.
 
 ## Structural quality

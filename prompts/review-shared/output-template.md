@@ -8,7 +8,7 @@ Sections in order: **GitHub Review Comments** → **Open Questions** → **Discu
 
 For each finding, output metadata fields (File, Line) as plain text then comment body as regular markdown. Output file already markdown document, no wrap comment body in fenced code block. Write as normal markdown prose for correct render.
 
-Each finding is **1–3 sentences total**: what is wrong and how to fix it. Fold risk/impact into the issue sentence only when not obvious from context. Include a code block only when the fix cannot be stated clearly in words.
+Each finding is **1–3 sentences total**: what is wrong and how to fix it. Default to **one short sentence** — location + problem + fix — and use extra sentences only when context demands. Fold risk/impact into the issue sentence only when not obvious from context. Include a code block only when the fix cannot be stated clearly in words. No preamble before the first finding, no recap after the last, no praise inside findings.
 
 Template (repeat per finding, increment number):
 
