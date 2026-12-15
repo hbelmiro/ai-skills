@@ -6,6 +6,10 @@ Apply every check explicit. If diff acquisition skipped (e.g. PR diff already fe
 
 Read and apply [`../../prompts/diff-acquisition/diff-acquisition.md`](../../prompts/diff-acquisition/diff-acquisition.md).
 
+## Fresh-eyes fan-out
+
+Apply [`../../prompts/fan-out-review/PROMPT.md`](../../prompts/fan-out-review/PROMPT.md), using the routing step in [`SKILL.md`](SKILL.md) and reporting confirmed findings per [`../../prompts/review-shared/output-template.md`](../../prompts/review-shared/output-template.md).
+
 ## Mandatory diff review
 
 - Repo has an RHDS mirror: apply [`../../prompts/rhoai-code-review/rhoai-review-checklist.md`](../../prompts/rhoai-code-review/rhoai-review-checklist.md).

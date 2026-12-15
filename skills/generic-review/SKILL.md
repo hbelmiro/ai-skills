@@ -15,6 +15,7 @@ Use for working-tree, staged, or branch-range reviews without a PR URL.
    - KFP/DSP: [`../../prompts/kubeflow-pipelines-code-review/PROMPT.md`](../../prompts/kubeflow-pipelines-code-review/PROMPT.md)
    - Go: [`../../prompts/go-code-review/PROMPT.md`](../../prompts/go-code-review/PROMPT.md)
    - Python: [`../../prompts/python-code-review/PROMPT.md`](../../prompts/python-code-review/PROMPT.md)
-5. Format with [`../../prompts/review-shared/output-template.md`](../../prompts/review-shared/output-template.md), then apply [`../../prompts/review-shared/review-the-review.md`](../../prompts/review-shared/review-the-review.md).
+5. Fan out fresh-eyes subagent reviewers per [`../../prompts/fan-out-review/PROMPT.md`](../../prompts/fan-out-review/PROMPT.md), using the routing from step 4 and reporting only verified findings.
+6. Format with [`../../prompts/review-shared/output-template.md`](../../prompts/review-shared/output-template.md), then apply [`../../prompts/review-shared/review-the-review.md`](../../prompts/review-shared/review-the-review.md).
 
 When continuing from `pr-review`, use its already-collected PR diff and return to its duplicate-suppression phase.

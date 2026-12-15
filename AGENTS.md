@@ -36,6 +36,10 @@ This file tracks AI agents and skills within the monorepo.
 - `diff-acquisition` (Code Review, Active) in `prompts/diff-acquisition/`
   Reusable diff-acquisition instructions for git-based reviews; ensures
   read-only git usage and complete diff coverage.
+- `fan-out-review` (Code Review, Active) in `prompts/fan-out-review/`
+  Reusable fan-out instructions for reviews: fresh-eyes subagent reviewer
+  count scaled to diff size, split by chunk and review type, plus an
+  adversarial verification pass.
 - `generic-review` (Code Review, Active) in `skills/generic-review/`
   Full-diff review without a PR URL, with shared requirements, routing,
   output template, and review-of-review validation.
@@ -83,13 +87,14 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
 - `review-shared` (base; depends on review-policy)
 - `diff-acquisition` (base; no dependencies)
 - `plan` (base; no dependencies)
+- `fan-out-review` -> `review-policy`, `review-operations`
 - `go-code-review` -> `review-shared`
 - `python-code-review` -> `review-shared`
 - `kubeflow-pipelines-code-review` ->
   `go-code-review`, `python-code-review`
 - `rhoai-code-review` -> `review-shared`
 - `generic-review` ->
-  `diff-acquisition`, `review-shared`,
+  `diff-acquisition`, `review-shared`, `fan-out-review`,
   `rhoai-code-review`,
   `kubeflow-pipelines-code-review`,
   `go-code-review`, `python-code-review`
@@ -106,7 +111,7 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
 ### Dependency Layers
 
 - **Layer 0 (foundation):** `review-policy`, `review-operations`,
-  `review-shared`, `diff-acquisition`, `plan`
+  `review-shared`, `diff-acquisition`, `plan`, `fan-out-review`
 - **Layer 1 (language):** `go-code-review`, `python-code-review`
 - **Layer 2 (domain orchestration):**
   `kubeflow-pipelines-code-review`,
@@ -126,6 +131,8 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
   `go-code-review` and `python-code-review`.
 - Keep RHOAI-specific checks in `rhoai-code-review`.
 - Keep diff-acquisition steps in `diff-acquisition`.
+- Keep fan-out sizing, splitting, and verification steps in
+  `fan-out-review`.
 - Keep routing/orchestration logic in `generic-review`.
 - Keep implementation planning and approval gate in `plan`.
 - Keep PR-context collection in `pr-review` and TDD phase flow in `tdd`.
@@ -139,6 +146,11 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
   diff acquisition instructions for git-based reviews (read-only git, scope
   agreement, complete diff); other artifacts reference it instead of
   inlining these steps.
+- `fan-out-review` owns:
+  reviewer sizing, chunk and review-type splitting, subagent spawn rules,
+  and the adversarial verification pass; the invoking skill keeps ownership
+  of diff acquisition, routing, and output formatting; other artifacts
+  reference it instead of inlining fan-out steps.
 - `review-shared` owns:
   independent reviewer mode, output template, and review-the-review
   criteria.
