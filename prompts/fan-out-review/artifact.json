@@ -1,0 +1,16 @@
+{
+  "apiVersion": "striatum.dev/v1alpha2",
+  "kind": "Prompt",
+  "metadata": {
+    "name": "fan-out-review",
+    "version": "999-SNAPSHOT"
+  },
+  "spec": {
+    "entrypoint": "PROMPT.md",
+    "files": ["PROMPT.md", "README.md"]
+  },
+  "dependencies": [
+    { "source": "oci", "registry": "quay.io/hbelmiro", "repository": "review-policy", "tag": "999-SNAPSHOT" },
+    { "source": "oci", "registry": "quay.io/hbelmiro", "repository": "review-operations", "tag": "999-SNAPSHOT" }
+  ]
+}
