@@ -3,14 +3,14 @@
   "kind": "Prompt",
   "metadata": {
     "name": "fan-out-review",
-    "version": "999-SNAPSHOT"
+    "version": "2026.20.0"
   },
   "spec": {
     "entrypoint": "PROMPT.md",
     "files": ["PROMPT.md", "README.md"]
   },
   "dependencies": [
-    { "source": "oci", "registry": "quay.io/hbelmiro", "repository": "review-policy", "tag": "999-SNAPSHOT" },
-    { "source": "oci", "registry": "quay.io/hbelmiro", "repository": "review-operations", "tag": "999-SNAPSHOT" }
+    { "source": "oci", "registry": "quay.io/hbelmiro", "repository": "review-policy", "tag": "2026.20.0" },
+    { "source": "oci", "registry": "quay.io/hbelmiro", "repository": "review-operations", "tag": "2026.20.0" }
   ]
 }
