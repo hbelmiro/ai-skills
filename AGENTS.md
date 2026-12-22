@@ -75,6 +75,10 @@ This file tracks AI agents and skills within the monorepo.
   `memories/ask-before-commit-push/`
   Memory artifact requiring the agent to ask the user before committing,
   pushing, or opening a pull request.
+- `no-resolve-threads` (Feedback, Active) in
+  `memories/no-resolve-threads/`
+  Memory artifact forbidding resolving GitHub review threads when
+  replying; only resolve a thread when the user explicitly asks.
 
 ## Skill Dependency Graph (`artifact.json`)
 
@@ -107,6 +111,7 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
 - `ask-dont-assume` (standalone; no dependencies)
 - `no-coauthored-by` (standalone; no dependencies)
 - `ask-before-commit-push` (standalone; no dependencies)
+- `no-resolve-threads` (standalone; no dependencies)
 
 ### Dependency Layers
 
@@ -120,7 +125,7 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
 - **Layer 4 (fix workflows):** `fix-pr-comments`, `review-and-fix`,
   `pr-review-to-file`
 - **Standalone (memory):** `ask-dont-assume`, `no-coauthored-by`,
-  `ask-before-commit-push`
+  `ask-before-commit-push`, `no-resolve-threads`
 
 ### Deduplication Guidance
 
@@ -200,6 +205,11 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
 - `ask-before-commit-push` owns:
   the ask-before-git-mutation feedback guidance; loaded via Claude's memory
   system independently of skill dependencies.
+- `no-resolve-threads` owns:
+  the never-resolve-review-threads feedback guidance (do not resolve
+  GitHub review threads when replying; only resolve when the user
+  explicitly asks); loaded via Claude's memory system independently of
+  skill dependencies.
 - If a rule already exists in an upstream dependency,
   link/reference it instead of repeating the same prose.
 
