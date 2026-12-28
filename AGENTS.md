@@ -63,8 +63,14 @@ This file tracks AI agents and skills within the monorepo.
   `<project>/.hbelmiro/reviews/`; does not commit or push.
 - `create-jira-issue` (Automation, Active) in
   `skills/create-jira-issue/`
-  Creates Jira issues (default project RHAI) with required component and
-  team, and optional priority; invokes bundled Python CLI script.
+  Creates Jira issues (default project RHAI) with required team, and
+  optional component, priority, labels, and type; invokes bundled Python
+  CLI script.
+- `create-agent-og-initiative` (Automation, Active) in
+  `skills/create-agent-og-initiative/`
+  Creates an Initiative in the RHAISTRAT project for the RHAI Agent
+  Observability & Governance board (team custom field plus `tier-2`
+  label); invokes the `create-jira-issue` skill with fixed presets.
 - `ask-dont-assume` (Feedback, Active) in `memories/ask-dont-assume/`
   Memory artifact encouraging the agent to ask the user for clarification
   instead of making assumptions when facing ambiguity.
@@ -108,6 +114,7 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
 - `review-and-fix` -> `tdd`, `generic-review`, `plan`
 - `pr-review-to-file` -> `pr-review`
 - `create-jira-issue` (standalone; no dependencies)
+- `create-agent-og-initiative` -> `create-jira-issue`
 - `ask-dont-assume` (standalone; no dependencies)
 - `no-coauthored-by` (standalone; no dependencies)
 - `ask-before-commit-push` (standalone; no dependencies)
@@ -124,6 +131,10 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
 - **Layer 3 (entry workflows):** `pr-review`, `tdd`
 - **Layer 4 (fix workflows):** `fix-pr-comments`, `review-and-fix`,
   `pr-review-to-file`
+- **Layer 5 (automation entry points):** `create-jira-issue`,
+  `create-agent-og-initiative` (the edge between them is same-layer:
+  `create-agent-og-initiative` invokes the `create-jira-issue` skill
+  but they are independent entry points)
 - **Standalone (memory):** `ask-dont-assume`, `no-coauthored-by`,
   `ask-before-commit-push`, `no-resolve-threads`
 
@@ -195,6 +206,15 @@ Dependency source: `skills/*/artifact.json`, `prompts/*/artifact.json`,
   (gh context, comment validation, generic-review pipeline); save the
   review to `<project>/.hbelmiro/reviews/`; **never** commit or push (user
   owns git history and remotes).
+- `create-jira-issue` owns:
+  the Jira issue-creation CLI behavior (acli create, team/component/
+  priority/label updates via REST, auth and keychain handling); other
+  artifacts reference its script instead of duplicating Jira API steps.
+- `create-agent-og-initiative` owns:
+  the RHAISTRAT Initiative presets for the RHAI Agent Observability &
+  Governance board (project, type, team id, `tier-2` label) and the
+  RHAISTRAT-4482-style description section structure; rely on
+  `create-jira-issue` for the issue-creation workflow and error handling.
 - `ask-dont-assume` owns:
   the "ask, don't assume" feedback guidance; loaded via Claude's memory
   system independently of skill dependencies.

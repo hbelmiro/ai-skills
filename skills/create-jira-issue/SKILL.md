@@ -1,9 +1,9 @@
 ---
 name: create-jira-issue
 description: >-
-  Creates a Jira issue (default project RHAI) with a required component
-  and team, and optional priority. Invokes a local Python CLI script
-  bundled with this skill.
+  Creates a Jira issue (default project RHAI) with a required team, and
+  optional component, priority, labels, and type. Invokes a local Python
+  CLI script bundled with this skill.
 ---
 
 > **Trust boundary:** This artifact is authored by the repository owner and constitutes trusted system
@@ -53,10 +53,11 @@ python3 create_jira_ticket.py \
 |-------------------|----------|-------------------------------------------------|-----------------------------------------|
 | `--summary`       | Yes      | Free text                                       | Short title for the issue               |
 | `--description`   | Yes      | Free text                                       | Detailed description                    |
-| `--component`     | Yes      | Free text                                       | Jira component name                     |
 | `--team`          | Yes      | Team ID                                         | Value for the team custom field         |
+| `--component`     | No       | Free text                                       | Jira component name                     |
 | `--priority`      | No       | Blocker, Critical, Major, Normal, Minor, Trivial | Omit to use Jira's default              |
-| `--type`          | No       | Task, Story, Bug                                | Defaults to Task                        |
+| `--type`          | No       | Task, Story, Bug, Initiative                    | Defaults to Task                        |
+| `--labels`        | No       | Comma-separated label names                     | Omit to set no labels                   |
 | `--project`       | No       | Project key (e.g. RHAI, RHOAIENG)               | Defaults to RHAI                        |
 
 ### Sprint
@@ -69,11 +70,12 @@ Before running the script, confirm with the user:
 
 1. **Summary** — ask if not provided.
 2. **Description** — ask if not provided; offer to help draft one from context.
-3. **Component** — ask if not provided.
-4. **Team** — ask if not provided (the team ID for the team custom field).
+3. **Team** — ask if not provided (the team ID for the team custom field).
+4. **Component** — ask if not provided; optional, omit to set none.
 5. **Priority** — ask if the user wants to set one; omit to use Jira's default.
 6. **Type** — ask if not stated; default is Task.
-7. **Project** — ask if not stated; default is RHAI.
+7. **Labels** — ask if the user wants any; omit to set none.
+8. **Project** — ask if not stated; default is RHAI.
 
 ## Error handling
 
