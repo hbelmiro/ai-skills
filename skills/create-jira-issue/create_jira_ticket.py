@@ -16,7 +16,7 @@ _DEFAULT_PROJECT = "RHAI"
 _TEAM_FIELD = "customfield_10001"
 _JIRA_BASE_URL = "https://redhat.atlassian.net"
 _VALID_PRIORITIES = ("Blocker", "Critical", "Major", "Normal", "Minor", "Trivial")
-_VALID_TYPES = ("Task", "Story", "Bug")
+_VALID_TYPES = ("Task", "Story", "Bug", "Initiative")
 _EMAIL_RE = re.compile(r"^\s*Email:\s*(\S+)", re.MULTILINE)
 _KEYCHAIN_PREFIX = "go-keyring-base64:"
 
@@ -93,14 +93,16 @@ def _create_ticket(
 
 
 def _build_update_payload(
-    component: str,
+    component: str | None,
     team: str,
     priority: str | None = None,
+    labels: list[str] | None = None,
 ) -> dict[str, object]:
-    fields: dict[str, object] = {
-        "components": [{"name": component}],
-        _TEAM_FIELD: team,
-    }
+    fields: dict[str, object] = {_TEAM_FIELD: team}
+    if component is not None:
+        fields["components"] = [{"name": component}]
+    if labels:
+        fields["labels"] = labels
     if priority is not None:
         fields["priority"] = {"name": priority}
     return fields
@@ -159,6 +161,25 @@ def _project_key(value: str) -> str:
     return normalized
 
 
+def _labels_list(value: str) -> list[str]:
+    labels = [label.strip() for label in value.split(",") if label.strip()]
+    if not labels:
+        raise argparse.ArgumentTypeError("no valid labels given")
+    for label in labels:
+        if any(character.isspace() for character in label):
+            raise argparse.ArgumentTypeError(
+                f"label names must not contain whitespace: {label!r}"
+            )
+    return labels
+
+
+def _component(value: str) -> str:
+    normalized = value.strip()
+    if not normalized:
+        raise argparse.ArgumentTypeError("component name must not be empty")
+    return normalized
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Create a Jira ticket.",
@@ -173,8 +194,14 @@ def _build_parser() -> argparse.ArgumentParser:
         dest="ticket_type",
     )
     parser.add_argument("--project", default=_DEFAULT_PROJECT, type=_project_key)
-    parser.add_argument("--component", required=True)
+    parser.add_argument("--component", default=None, type=_component)
     parser.add_argument("--team", required=True)
+    parser.add_argument(
+        "--labels",
+        default=None,
+        type=_labels_list,
+        help="Comma-separated label names",
+    )
     return parser
 
 
@@ -188,7 +215,9 @@ def main() -> None:
         args.project, args.ticket_type, args.summary, args.description
     )
 
-    fields = _build_update_payload(args.component, args.team, args.priority)
+    fields = _build_update_payload(
+        args.component, args.team, args.priority, args.labels
+    )
     _update_issue(issue_key, fields, email, token)
 
     print(f"✓ {issue_key}: {_JIRA_BASE_URL}/browse/{issue_key}")

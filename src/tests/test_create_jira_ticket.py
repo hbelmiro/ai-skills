@@ -39,6 +39,14 @@ _REQUIRED_ARGS = [
     "--team",
     _TEST_TEAM,
 ]
+_REQUIRED_ARGS_WITHOUT_COMPONENT = [
+    "--summary",
+    "s",
+    "--description",
+    "d",
+    "--team",
+    _TEST_TEAM,
+]
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -273,6 +281,31 @@ class TestBuildUpdatePayload:
         fields = _build_update_payload(_TEST_COMPONENT, _TEST_TEAM)
         assert "priority" not in fields
         assert fields["components"] == [{"name": _TEST_COMPONENT}]
+        assert fields[_TEAM_FIELD] == _TEST_TEAM
+
+    def test_payload_without_component(self) -> None:
+        fields = _build_update_payload(None, _TEST_TEAM)
+        assert "components" not in fields
+        assert fields[_TEAM_FIELD] == _TEST_TEAM
+
+    def test_payload_with_labels(self) -> None:
+        fields = _build_update_payload(_TEST_COMPONENT, _TEST_TEAM, labels=["tier-2"])
+        assert fields["labels"] == ["tier-2"]
+
+    def test_payload_with_multiple_labels(self) -> None:
+        fields = _build_update_payload(
+            _TEST_COMPONENT, _TEST_TEAM, labels=["tier-2", "spike"]
+        )
+        assert fields["labels"] == ["tier-2", "spike"]
+
+    def test_payload_without_labels(self) -> None:
+        fields = _build_update_payload(_TEST_COMPONENT, _TEST_TEAM, labels=None)
+        assert "labels" not in fields
+
+    def test_payload_without_component_and_labels(self) -> None:
+        fields = _build_update_payload(None, _TEST_TEAM, labels=None)
+        assert "components" not in fields
+        assert "labels" not in fields
         assert fields[_TEAM_FIELD] == _TEST_TEAM
 
 
@@ -579,29 +612,11 @@ class TestBuildParser:
         )
         assert args.project == "RHOAIENG"
 
-    def test_requires_component(self) -> None:
-        args = [
-            "--summary",
-            "s",
-            "--description",
-            "d",
-            "--team",
-            _TEST_TEAM,
-        ]
-        with pytest.raises(SystemExit):
-            _build_parser().parse_args(args)
-
-    def test_requires_team(self) -> None:
-        args = [
-            "--summary",
-            "s",
-            "--description",
-            "d",
-            "--component",
-            _TEST_COMPONENT,
-        ]
-        with pytest.raises(SystemExit):
-            _build_parser().parse_args(args)
+    def test_component_is_optional(self) -> None:
+        args = _build_parser().parse_args(
+            [*_REQUIRED_ARGS_WITHOUT_COMPONENT],
+        )
+        assert args.component is None
 
     def test_component_value_preserved(self) -> None:
         args = _build_parser().parse_args(
@@ -618,6 +633,18 @@ class TestBuildParser:
         )
         assert args.component == "My Comp"
 
+    def test_requires_team(self) -> None:
+        args = [
+            "--summary",
+            "s",
+            "--description",
+            "d",
+            "--component",
+            _TEST_COMPONENT,
+        ]
+        with pytest.raises(SystemExit):
+            _build_parser().parse_args(args)
+
     def test_team_value_preserved(self) -> None:
         args = _build_parser().parse_args(
             [
@@ -632,6 +659,79 @@ class TestBuildParser:
             ],
         )
         assert args.team == "team-id"
+
+    def test_component_whitespace_stripped(self) -> None:
+        args = _build_parser().parse_args(
+            [
+                "--summary",
+                "s",
+                "--description",
+                "d",
+                "--component",
+                "  AI Pipelines  ",
+                "--team",
+                _TEST_TEAM,
+            ],
+        )
+        assert args.component == "AI Pipelines"
+
+    def test_labels_optional_with_default_none(self) -> None:
+        args = _build_parser().parse_args(
+            [*_REQUIRED_ARGS],
+        )
+        assert args.labels is None
+
+    def test_single_label_parsed_to_list(self) -> None:
+        args = _build_parser().parse_args(
+            [*_REQUIRED_ARGS, "--labels", "tier-2"],
+        )
+        assert args.labels == ["tier-2"]
+
+    def test_multiple_labels_split_on_comma(self) -> None:
+        args = _build_parser().parse_args(
+            [*_REQUIRED_ARGS, "--labels", "tier-2,spike"],
+        )
+        assert args.labels == ["tier-2", "spike"]
+
+    def test_labels_whitespace_stripped(self) -> None:
+        args = _build_parser().parse_args(
+            [*_REQUIRED_ARGS, "--labels", " tier-2 , spike "],
+        )
+        assert args.labels == ["tier-2", "spike"]
+
+    def test_empty_component_rejected(self) -> None:
+        with pytest.raises(SystemExit):
+            _build_parser().parse_args(
+                [
+                    "--summary",
+                    "s",
+                    "--description",
+                    "d",
+                    "--component",
+                    "  ",
+                    "--team",
+                    _TEST_TEAM,
+                ],
+            )
+
+    def test_empty_labels_rejected(self) -> None:
+        with pytest.raises(SystemExit):
+            _build_parser().parse_args(
+                [*_REQUIRED_ARGS, "--labels", " , "],
+            )
+
+    @pytest.mark.parametrize("bad", ["tier 2", "a\tb", "x\ny", "a\u00a0b"])
+    def test_labels_with_internal_whitespace_rejected(self, bad: str) -> None:
+        with pytest.raises(SystemExit):
+            _build_parser().parse_args(
+                [*_REQUIRED_ARGS, "--labels", bad],
+            )
+
+    def test_labels_empty_segments_filtered(self) -> None:
+        args = _build_parser().parse_args(
+            [*_REQUIRED_ARGS, "--labels", "tier-2,,"],
+        )
+        assert args.labels == ["tier-2"]
 
     def test_project_uppercased(self) -> None:
         args = _build_parser().parse_args(
@@ -728,6 +828,8 @@ class TestMain:
         ticket_type: str | None = "Task",
         project: str | None = None,
         component: str | None = None,
+        labels: str | None = None,
+        omit_component: bool = False,
     ) -> dict[str, list[object]]:
         log: dict[str, list[object]] = {
             "email": [],
@@ -758,11 +860,17 @@ class TestMain:
             "sum",
             "--description",
             "desc",
-            "--component",
-            component or _TEST_COMPONENT,
             "--team",
             _TEST_TEAM,
         ]
+        if omit_component:
+            component = None
+        elif component is None:
+            component = _TEST_COMPONENT
+        if component is not None:
+            argv.extend(["--component", component])
+        if labels:
+            argv.extend(["--labels", labels])
         if priority:
             argv.extend(["--priority", priority])
         if ticket_type:
@@ -853,6 +961,73 @@ class TestMain:
         fields = update_args[1]
         assert isinstance(fields, dict)
         assert fields["priority"] == {"name": "Major"}
+
+    def test_full_flow_without_component(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        log = self._patch_all(monkeypatch, priority=None, omit_component=True)
+        from create_jira_ticket import main
+
+        main()
+        update_args = log["update"][0]
+        assert isinstance(update_args, tuple)
+        fields = update_args[1]
+        assert isinstance(fields, dict)
+        assert "components" not in fields
+        assert fields[_TEAM_FIELD] == _TEST_TEAM
+
+    def test_full_flow_labels_reach_update_payload(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        log = self._patch_all(monkeypatch, priority=None, labels="tier-2")
+        from create_jira_ticket import main
+
+        main()
+        update_args = log["update"][0]
+        assert isinstance(update_args, tuple)
+        fields = update_args[1]
+        assert isinstance(fields, dict)
+        assert fields["labels"] == ["tier-2"]
+
+    def test_full_flow_agent_og_presets(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        log = self._patch_all(
+            monkeypatch,
+            priority=None,
+            ticket_type="Initiative",
+            project="RHAISTRAT",
+            labels="tier-2",
+            omit_component=True,
+        )
+        from create_jira_ticket import main
+
+        main()
+        assert log["create"] == [("RHAISTRAT", "Initiative", "sum", "desc")]
+        update_args = log["update"][0]
+        assert isinstance(update_args, tuple)
+        fields = update_args[1]
+        assert isinstance(fields, dict)
+        assert "components" not in fields
+        assert fields[_TEAM_FIELD] == _TEST_TEAM
+        assert fields["labels"] == ["tier-2"]
+
+    def test_full_flow_multiple_labels_reach_update_payload(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        log = self._patch_all(monkeypatch, priority=None, labels="tier-2,spike")
+        from create_jira_ticket import main
+
+        main()
+        update_args = log["update"][0]
+        assert isinstance(update_args, tuple)
+        fields = update_args[1]
+        assert isinstance(fields, dict)
+        assert fields["labels"] == ["tier-2", "spike"]
 
     def test_email_failure_exits_early(
         self,

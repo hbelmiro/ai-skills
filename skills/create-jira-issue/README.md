@@ -1,7 +1,7 @@
 # create-jira-issue
 
-Creates a Jira issue (default project RHAI) with required component and
-team, and optional priority. Sprint is left empty.
+Creates a Jira issue (default project RHAI) with required team, and
+optional component, priority, labels, and type. Sprint is left empty.
 
 ## Contents
 
